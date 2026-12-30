@@ -1,0 +1,28 @@
+# Temporário: usa o botão "Instalar o UniLab" por cima da versão antiga. Não publica nada.
+name: Sondar UniLab
+on:
+  push:
+    branches: [ensaio-whatsapp]
+permissions:
+  contents: read
+jobs:
+  unilab:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - shell: powershell
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          # Nada de licença falsa batendo nos servidores da Uniware.
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 imp.unilab.app.br`n127.0.0.1 ssl.unilab.app.br`n127.0.0.1 web.unilab.app.br"
+          curl.exe -sSf -o velho.exe https://uniware.com.br/updates/cloud/novo/Unilab-0.1.58-win-x64.exe; $p = Start-Process .\velho.exe /S -PassThru; $p.WaitForExit(120000) | Out-Null
+          Get-Item C:\Rede_Unilab\Unilab\Unilab.exe | ForEach-Object { "antes: $($_.VersionInfo.ProductVersion)" }
+          dotnet test tests/WPSupportTools.Core.Tests -c Release --nologo --filter ZzSonda --logger "console;verbosity=detailed"
+          $e = Get-Item C:\Rede_Unilab\Unilab\Unilab.exe; "depois: $($e.FullName) $($e.VersionInfo.ProductVersion)"
+          Get-Process Unilab | ForEach-Object { "processo $($_.Id) '$($_.MainWindowTitle)' $($_.Path)" }
+          "CONFIG"; Get-Content C:\rede_unilab\dados\Unilab\data\config.json -Encoding UTF8
+          Get-ChildItem C:\rede_unilab\dados -Recurse -Filter main.log | ForEach-Object { "LOG $($_.FullName)"; Get-Content $_.FullName -Encoding UTF8 | Select-Object -Last 25 }
